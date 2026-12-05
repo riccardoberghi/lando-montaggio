@@ -37,6 +37,9 @@ import musica as mu  # noqa: E402
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 API = os.environ.get("TELEGRAM_API", "https://api.telegram.org").rstrip("/")
 LOCALE = not API.startswith("https://api.telegram.org")
+# su Railway i due servizi non condividono il disco: il server Bot API espone i file sulla rete privata
+FILE_SERVER = os.environ.get("TELEGRAM_FILE_SERVER", "").rstrip("/")
+BOTAPI_DIR = "/var/lib/telegram-bot-api"
 AUTORIZZATI = {int(x) for x in os.environ.get("CHAT_AUTORIZZATI", "").replace(" ", "").split(",") if x}
 LAVORI = os.environ.get("LANDO_LAVORI", "/dati/lavori")
 STATO = os.path.join(LAVORI, "stato_bot.json")
@@ -80,10 +83,16 @@ def scarica(file_id: str, dest: str) -> None:
     if info is None:
         raise RuntimeError("file troppo grande per il Bot API standard (max 20 MB): serve il server Bot API locale")
     percorso = info["file_path"]
-    if LOCALE and os.path.isabs(percorso):  # server locale: il file è già sul disco condiviso
-        shutil.copy(percorso, dest)
-        return
-    with requests.get(f"{API}/file/bot{TOKEN}/{percorso}", stream=True, timeout=600) as r:
+    if LOCALE and os.path.isabs(percorso):
+        if os.path.exists(percorso):  # disco condiviso (docker compose)
+            shutil.copy(percorso, dest)
+            return
+        if not FILE_SERVER:
+            raise RuntimeError("file non raggiungibile: imposta TELEGRAM_FILE_SERVER")
+        url = f"{FILE_SERVER}/{os.path.relpath(percorso, BOTAPI_DIR)}"
+    else:
+        url = f"{API}/file/bot{TOKEN}/{percorso}"
+    with requests.get(url, stream=True, timeout=600) as r:
         r.raise_for_status()
         with open(dest, "wb") as f:
             for pezzo in r.iter_content(1 << 20):

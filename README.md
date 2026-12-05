@@ -65,6 +65,19 @@ con Docker. Costo indicativo: server 8–15 €/mese + API Claude pochi centesim
 
 Aggiornare: `git pull && docker compose up -d --build`.
 
+## Online su Railway (a consumo, senza server da gestire)
+
+Due servizi nello stesso progetto Railway, collegati allo stesso repo GitHub:
+
+| Servizio | Dockerfile | Variabili |
+|---|---|---|
+| `telegram-bot-api` | `deploy/telegram-bot-api/Dockerfile` (variabile `RAILWAY_DOCKERFILE_PATH`) | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_LOCAL=1` · volume su `/var/lib/telegram-bot-api` |
+| `lando` | `Dockerfile` | quelle di `.env.example` + `TELEGRAM_API=http://telegram-bot-api.railway.internal:8081` e `TELEGRAM_FILE_SERVER=http://telegram-bot-api.railway.internal:8082` · volume su `/dati` |
+
+Le tracce musicali: nel repo in `musica/<genere>/` (repo privato) oppure nel volume.
+Costo: piano Hobby 5 $/mese con 5 $ di consumo inclusi; il bot fermo consuma pochissimo, il
+render solo mentre lavora.
+
 ## Usarlo dal terminale (senza bot)
 
 ```bash
