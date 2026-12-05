@@ -51,7 +51,7 @@ con Docker. Costo indicativo: server 8–15 €/mese + API Claude pochi centesim
 1. **Bot**: su Telegram apri @BotFather → `/newbot` → copia il token.
 2. **Bot API locale** (file fino a 2 GB invece di 20 MB): su https://my.telegram.org →
    *API development tools* → copia `api_id` e `api_hash`.
-   Poi una volta sola: `curl https://api.telegram.org/bot<TOKEN>/logOut`
+   (lo scollegamento dal server pubblico, logOut, lo fa il bot da solo al primo avvio)
 3. Sul server:
    ```bash
    git clone <questo repo> lando-montaggio && cd lando-montaggio

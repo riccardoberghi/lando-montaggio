@@ -372,7 +372,22 @@ def gestisci_pulsante(q: dict) -> None:
     aggiorna_pannello(chat, s)
 
 
+def scollega_dal_cloud() -> None:
+    """Col server Bot API locale il bot va prima scollegato da quello pubblico (una volta sola)."""
+    segno = os.path.join(LAVORI, ".scollegato_dal_cloud")
+    if not LOCALE or os.path.exists(segno):
+        return
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{TOKEN}/logOut", timeout=30).json()
+        print("logOut dal server pubblico:", r.get("ok"), r.get("description", ""), flush=True)
+        if r.get("ok") or r.get("error_code") in (400, 401):  # fatto, o già scollegato
+            open(segno, "w").write("ok")
+    except requests.RequestException as e:
+        print("logOut non riuscito, riprovo al prossimo avvio:", e, flush=True)
+
+
 def main() -> None:
+    scollega_dal_cloud()
     threading.Thread(target=lavoratore, daemon=True).start()
     print(f"bot avviato · api {API} · chat autorizzate {sorted(AUTORIZZATI) or 'TUTTE (imposta CHAT_AUTORIZZATI!)'}",
           flush=True)
