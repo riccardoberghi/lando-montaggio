@@ -19,5 +19,4 @@ RUN cd render && npm ci && npx remotion browser ensure
 
 COPY . .
 ENV LANDO_LAVORI=/dati/lavori LANDO_MUSICA=/app/musica
-VOLUME ["/dati"]
 CMD ["python3", "server/bot.py"]
