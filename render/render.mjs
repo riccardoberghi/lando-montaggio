@@ -73,7 +73,7 @@ await renderMedia({
   x264Preset: "veryfast",
   audioBitrate: "192k",
   colorSpace: "bt709",
-  concurrency: Math.max(1, Math.min(os.cpus().length, 8)),
+  concurrency: Math.max(1, Math.min(os.cpus().length, Number(process.env.LANDO_CONCORRENZA || 4))),
   outputLocation: out,
   onProgress: ({progress}) => {
     const p = Math.floor(progress * 10);

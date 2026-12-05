@@ -262,6 +262,9 @@ def esegui(job: dict) -> None:
 def lavoratore() -> None:
     while True:
         job = coda.get()
+        with blocco:
+            chat_stato(job["chat"])["in_corso"] = job
+            salva_stato()
         try:
             esegui(job)
         except Exception as e:  # noqa: BLE001
@@ -272,7 +275,20 @@ def lavoratore() -> None:
             scrivi(job["chat"], f"⚠️ Qualcosa è andato storto: <code>{str(e)[:300]}</code>\n"
                                 f"Scrivi <i>riprova</i> per rifarlo con le stesse clip.")
         finally:
+            with blocco:
+                chat_stato(job["chat"])["in_corso"] = None
+                salva_stato()
             coda.task_done()
+
+
+def recupera_interrotti() -> None:
+    """Se il server si è riavviato a metà lavoro (es. memoria finita), lo dice e permette 'riprova'."""
+    for chat, s in stato.items():
+        job = s.get("in_corso")
+        if job:
+            s["fallito"], s["in_corso"] = job, None
+            scrivi(int(chat), "⚠️ Il server si è riavviato a metà montaggio. Scrivi <i>riprova</i> per rifarlo.")
+    salva_stato()
 
 
 # ---------------------------------------------------------------- messaggi in arrivo
@@ -404,6 +420,7 @@ def scollega_dal_cloud() -> None:
 
 def main() -> None:
     scollega_dal_cloud()
+    recupera_interrotti()
     threading.Thread(target=lavoratore, daemon=True).start()
     print(f"bot avviato · api {API} · chat autorizzate {sorted(AUTORIZZATI) or 'TUTTE (imposta CHAT_AUTORIZZATI!)'}",
           flush=True)
