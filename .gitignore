@@ -1,0 +1,11 @@
+.env
+node_modules/
+__pycache__/
+lavori/
+render/out/
+*.mp4
+*.mov
+musica/**/*.mp3
+musica/**/*.wav
+musica/**/*.m4a
+musica/libreria.json
