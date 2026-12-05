@@ -96,18 +96,26 @@ def _contenuto(analisi: dict, testo: str) -> list[dict]:
 
 
 def _chiama(contenuto: list[dict], log=print) -> Scaletta:
-    r = _client().messages.create(
-        model=MODELLO,
-        max_tokens=6000,
-        system=STILE,
-        tools=[_strumento()],
-        tool_choice={"type": "tool", "name": "scrivi_scaletta"},
-        messages=[{"role": "user", "content": contenuto}],
-    )
-    uso = r.usage
-    log(f"  regista: {uso.input_tokens} token in, {uso.output_tokens} out")
-    blocco = next(b for b in r.content if b.type == "tool_use")
-    return Scaletta.model_validate(blocco.input)
+    """Chiede la scaletta. Alcuni modelli non accettano tool_choice forzato: si usa "auto"
+    e, se il modello risponde a parole senza chiamare lo strumento, si richiede una volta."""
+    messaggi = [{"role": "user", "content": contenuto}]
+    for tentativo in range(2):
+        r = _client().messages.create(
+            model=MODELLO,
+            max_tokens=8000,
+            system=STILE + "\n\nRispondi SEMPRE chiamando lo strumento scrivi_scaletta, senza testo prima.",
+            tools=[_strumento()],
+            tool_choice={"type": "auto"},
+            messages=messaggi,
+        )
+        uso = r.usage
+        log(f"  regista: {uso.input_tokens} token in, {uso.output_tokens} out")
+        blocco = next((b for b in r.content if b.type == "tool_use"), None)
+        if blocco is not None:
+            return Scaletta.model_validate(blocco.input)
+        messaggi += [{"role": "assistant", "content": r.content},
+                     {"role": "user", "content": "Ora chiama scrivi_scaletta con la scaletta completa."}]
+    raise RuntimeError("il regista non ha restituito una scaletta")
 
 
 def crea(analisi: dict, durata: float = 15, titolo: Optional[str] = None,

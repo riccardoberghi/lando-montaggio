@@ -134,6 +134,8 @@ def generi() -> list[str]:
 
 def tastiera(s: dict) -> dict:
     o = s["opzioni"]
+    if o["musica"] not in generi():  # genere senza tracce in libreria
+        o["musica"] = "nessuna"
     spunta = lambda cond, t: f"✅ {t}" if cond else t  # noqa: E731
     righe = [[{"text": spunta(o["durata"] == d, f"{d}s"), "callback_data": f"durata:{d}"} for d in DURATE]]
     g = generi()
@@ -264,7 +266,11 @@ def lavoratore() -> None:
             esegui(job)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
-            scrivi(job["chat"], f"⚠️ Qualcosa è andato storto: <code>{str(e)[:300]}</code>")
+            with blocco:
+                chat_stato(job["chat"])["fallito"] = job
+                salva_stato()
+            scrivi(job["chat"], f"⚠️ Qualcosa è andato storto: <code>{str(e)[:300]}</code>\n"
+                                f"Scrivi <i>riprova</i> per rifarlo con le stesse clip.")
         finally:
             coda.task_done()
 
@@ -309,6 +315,16 @@ def gestisci_messaggio(m: dict) -> None:
     basso = testo.lower()
     if basso in ("/start", "/aiuto", "aiuto", "/help"):
         scrivi(chat, AIUTO)
+        return
+    if basso in ("riprova", "/riprova"):
+        job = s.get("fallito")
+        if not job:
+            scrivi(chat, "Non c'è niente da riprovare.")
+            return
+        s["fallito"] = None
+        salva_stato()
+        coda.put(job)
+        scrivi(chat, "🔁 Riprovo…")
         return
 
     rif = m.get("reply_to_message")
