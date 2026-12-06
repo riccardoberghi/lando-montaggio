@@ -62,7 +62,7 @@ const inputProps = {scaletta, clip, musicaUrl};
 const t0 = Date.now();
 const serveUrl = await bundle({entryPoint: path.join(QUI, "src/index.tsx"), publicDir: path.join(QUI, "public")});
 const browserExecutable = process.env.CHROME_PATH || (fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : null);
-const comuni = {serveUrl, inputProps, browserExecutable, chromeMode: browserExecutable ? "chrome-for-testing" : "headless-shell"};
+const comuni = {offthreadVideoCacheSizeInBytes: Number(process.env.LANDO_CACHE_MB || 1024) * 1024 * 1024, serveUrl, inputProps, browserExecutable, chromeMode: browserExecutable ? "chrome-for-testing" : "headless-shell"};
 const composition = await selectComposition({...comuni, id: "Lando"});
 let ultimo = -1;
 process.on("unhandledRejection", (e) => {
@@ -78,9 +78,14 @@ await renderMedia({
   x264Preset: "veryfast",
   audioBitrate: "192k",
   colorSpace: "bt709",
-  concurrency: Math.max(1, Math.min(os.cpus().length, Number(process.env.LANDO_CONCORRENZA || 4))),
+  concurrency: Math.max(1, Math.min(os.cpus().length, Number(process.env.LANDO_CONCORRENZA || 3))),
   outputLocation: out,
   timeoutInMilliseconds: 180000,
+  // nei container os.freemem() vede la memoria dell'host: senza tetti la cache dei fotogrammi
+  // cresce fino a esaurire la RAM del servizio e Chrome si blocca
+  offthreadVideoCacheSizeInBytes: Number(process.env.LANDO_CACHE_MB || 1024) * 1024 * 1024,
+  mediaCacheSizeInBytes: 512 * 1024 * 1024,
+  offthreadVideoThreads: 2,
   onBrowserLog: (l) => {
     if (l.type === "error") console.log(`browser: ${l.text.slice(0, 300)}`);
   },
