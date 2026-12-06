@@ -65,6 +65,11 @@ const browserExecutable = process.env.CHROME_PATH || (fs.existsSync("/usr/bin/go
 const comuni = {serveUrl, inputProps, browserExecutable, chromeMode: browserExecutable ? "chrome-for-testing" : "headless-shell"};
 const composition = await selectComposition({...comuni, id: "Lando"});
 let ultimo = -1;
+process.on("unhandledRejection", (e) => {
+  console.log(`ERRORE: ${String(e?.message ?? e).split("\n").slice(0, 4).join(" | ")}`);
+  process.exit(1);
+});
+try {
 await renderMedia({
   ...comuni,
   composition,
@@ -75,6 +80,10 @@ await renderMedia({
   colorSpace: "bt709",
   concurrency: Math.max(1, Math.min(os.cpus().length, Number(process.env.LANDO_CONCORRENZA || 4))),
   outputLocation: out,
+  timeoutInMilliseconds: 180000,
+  onBrowserLog: (l) => {
+    if (l.type === "error") console.log(`browser: ${l.text.slice(0, 300)}`);
+  },
   onProgress: ({progress}) => {
     const p = Math.floor(progress * 10);
     if (p !== ultimo) {
@@ -83,5 +92,10 @@ await renderMedia({
     }
   },
 });
+} catch (e) {
+  console.log(`ERRORE: ${String(e?.message ?? e).split("\n").slice(0, 4).join(" | ")}`);
+  server.close();
+  process.exit(1);
+}
 server.close();
 console.log(`fatto: ${out} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);

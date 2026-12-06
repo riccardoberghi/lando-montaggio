@@ -69,14 +69,21 @@ def _render(lavoro: str, s: Scaletta, dati: dict, log=print, avanzamento=None) -
     out = os.path.join(lavoro, f"video_v{s.versione}.mp4")
     p = subprocess.Popen(["node", RENDER, "--lavoro", lavoro, "--scaletta", tmp, "--out", out],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    coda = []
+    coda, errori = [], []
+    registro = open(os.path.join(lavoro, "render.log"), "w")
     for riga in p.stdout:
+        registro.write(riga)
         riga = riga.strip()
         coda = (coda + [riga])[-30:]
+        if riga.startswith(("ERRORE", "browser:")) or "Error:" in riga:
+            errori.append(riga)
+            log(riga[:400])
         if riga.startswith("render ") and avanzamento:
             avanzamento(int(riga.split()[1].rstrip("%")))
+    registro.close()
     if p.wait() != 0:
-        raise RuntimeError("render fallito:\n" + "\n".join(coda))
+        motivo = errori[:3] or coda[-8:]
+        raise RuntimeError("render fallito: " + "\n".join(r[:300] for r in motivo))
     return out
 
 
