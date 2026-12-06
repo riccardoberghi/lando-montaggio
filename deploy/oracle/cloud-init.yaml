@@ -1,0 +1,57 @@
+#cloud-config
+# Lando Montaggio su Oracle Cloud (Always Free, Ubuntu 24.04, ARM Ampere A1 4 OCPU / 24 GB).
+# Da incollare in "Show advanced options → Management → Cloud-init script" quando crei l'istanza.
+# PRIMA di incollare sostituisci i 5 valori INCOLLA_… qui sotto (sono segreti: non condividerli).
+
+write_files:
+  - path: /opt/lando/.env
+    permissions: "0600"
+    content: |
+      TELEGRAM_TOKEN=INCOLLA_TOKEN_BOT
+      TELEGRAM_API_ID=INCOLLA_API_ID
+      TELEGRAM_API_HASH=INCOLLA_API_HASH
+      ANTHROPIC_API_KEY=INCOLLA_CHIAVE_ANTHROPIC
+      CHAT_AUTORIZZATI=
+      LANDO_MODELLO=claude-sonnet-5-5
+      WHISPER_MODELLO=small
+      LANDO_CONCORRENZA=4
+  - path: /opt/lando/aggiorna.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # aggiorna il codice da GitHub e riavvia (lo esegue anche il timer ogni 10 minuti)
+      cd /opt/lando/app || exit 1
+      git fetch -q origin main && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && exit 0
+      git reset -q --hard origin/main
+      cp /opt/lando/.env /opt/lando/app/.env
+      docker compose up -d --build
+  - path: /etc/systemd/system/lando-aggiorna.service
+    content: |
+      [Unit]
+      Description=Aggiorna Lando Montaggio da GitHub
+      [Service]
+      Type=oneshot
+      ExecStart=/opt/lando/aggiorna.sh
+  - path: /etc/systemd/system/lando-aggiorna.timer
+    content: |
+      [Unit]
+      Description=Controlla aggiornamenti di Lando Montaggio
+      [Timer]
+      OnBootSec=2min
+      OnUnitActiveSec=10min
+      [Install]
+      WantedBy=timers.target
+
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+
+runcmd:
+  - systemctl enable --now docker
+  - git clone https://github.com/riccardoberghi/lando-montaggio /opt/lando/app
+  - cp /opt/lando/.env /opt/lando/app/.env
+  - cd /opt/lando/app && docker compose up -d --build
+  - systemctl daemon-reload
+  - systemctl enable --now lando-aggiorna.timer
